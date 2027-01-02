@@ -89,10 +89,7 @@ const store=c=>localStorage.setItem(KEY,JSON.stringify(c));
 // Il Client ID è pubblico per sua natura; se l'app lezioni l'ha già salvato su questo indirizzo, si riusa
 const BUILT_IN="";
 const clientId=()=>BUILT_IN||read("spese_cid","")||read("ciofs_state_v2",{})?.googleClientId||"";
-// Il permesso di Google vive solo in questa scheda; quello salvato dalle versioni precedenti viene cancellato
-localStorage.removeItem("spese_tok");
-let token=null;try{token=JSON.parse(sessionStorage.getItem("spese_tok"))}catch(e){}
-let client=null,syncing=false,again=false,listeners=[],problem="",fileId=null;
+let token=read("spese_tok",null),client=null,syncing=false,again=false,listeners=[],problem="",fileId=null;
 const valid=()=>token&&token.exp>Date.now();
 
 function merge(a,b){
@@ -113,7 +110,7 @@ async function api(url,opt={}){
   const r=await fetch(url,{...opt,headers:{...opt.headers,Authorization:"Bearer "+token.v}});
   if(r.ok)return r;
   const t=await r.text();
-  if(r.status===401){token=null;sessionStorage.removeItem("spese_tok");throw new Error("login")}
+  if(r.status===401){token=null;localStorage.removeItem("spese_tok");throw new Error("login")}
   if(/accessNotConfigured|has not been used|is disabled/i.test(t))throw new Error("api");
   throw new Error("drive "+r.status);
 }
@@ -155,7 +152,7 @@ function login(){
     callback:r=>{
       if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){problem="scope";return paint()}
       token={v:r.access_token,exp:Date.now()+((+r.expires_in||3600)-60)*1000};
-      try{sessionStorage.setItem("spese_tok",JSON.stringify(token))}catch(e){}
+      try{localStorage.setItem("spese_tok",JSON.stringify(token))}catch(e){}
       problem="";sync()},
     error_callback:()=>{problem="popup";paint()}});
   client.requestAccessToken({prompt:""});
@@ -223,7 +220,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   };
   $("x-out").onclick=()=>{
     if(!confirm(load().dirty?"Ci sono modifiche NON salvate su Drive: uscendo le perdi. Esco lo stesso?":"Tolgo le spese da questo dispositivo? Restano su Drive."))return;
-    localStorage.removeItem(KEY);sessionStorage.removeItem("spese_tok");location.reload()};
+    localStorage.removeItem(KEY);localStorage.removeItem("spese_tok");location.reload()};
   paint();if(valid())sync();
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){emit();paint();sync()}});
