@@ -88,7 +88,7 @@ const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch(e){re
 const load=()=>{const c=read(KEY,null);return c&&c.docs&&c.del?c:{docs:{},del:{},dirty:false,linked:false}};
 const store=c=>localStorage.setItem(KEY,JSON.stringify(c));
 // Il Client ID è pubblico per sua natura; se l'app lezioni l'ha già salvato su questo indirizzo, si riusa
-const BUILT_IN="";
+const BUILT_IN="702828147354-eqshf06hi478jv417r2k4rleo21qa5pv.apps.googleusercontent.com";
 const clientId=()=>BUILT_IN||read("spese_cid","")||read("ciofs_state_v2",{})?.googleClientId||"";
 let token=read("spese_tok",null),client=null,syncing=false,again=false,listeners=[],problem="",fileId=null;
 const valid=()=>token&&token.exp>Date.now();
