@@ -74,7 +74,8 @@ li button+button{margin-left:0}
 #toast button{background:transparent;border-color:currentColor;color:inherit}
 @media(min-width:840px){main{grid-template-columns:minmax(0,400px) minmax(0,1fr)}}
 #drive{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:2px solid var(--band);border-radius:22px;background:var(--field);padding:10px 16px}
-#drive.warn{border-color:var(--hit)}#drive p{margin:0;font-weight:700}#d-cid{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}#d-cid input{flex:1 1 220px;width:auto}
+#drive.warn{border-color:var(--hit)}#drive p{margin:0;font-weight:700}#drive.quiet{border:0;background:none;padding:0;font-size:14px}#drive.quiet p{font-weight:400}#drive.quiet button{border:0;background:none;padding:0;min-height:44px;text-decoration:underline}
+#d-cid{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}#d-cid input{flex:1 1 220px;width:auto}
 .unlinked #status{display:none}#extra{grid-column:1/-1;display:grid;gap:10px;justify-items:start}#extra textarea{width:100%;min-height:90px;border:2px solid var(--line);border-radius:14px;padding:10px;font:inherit;background:var(--field)}#extra summary{cursor:pointer;font-weight:700;min-height:44px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -137,7 +138,7 @@ async function sync(){
       await api(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(sent)});
     }
     const now=merge(load(),sent);
-    store({...now,dirty:sig(now)!==sig(sent),linked:true});
+    store({...now,dirty:sig(now)!==sig(sent),linked:true,at:Date.now()});
     if(sig(now)!==sig(sent))again=true;
     emit();
   }catch(e){problem=e.message}
@@ -163,15 +164,21 @@ function paint(){
   const c=load(),has=!!clientId();
   document.body.classList.toggle("unlinked",!c.linked);
   let text,btn="";
-  if(!has)text="Per collegare Google Drive incolla qui sotto il Client ID di Google.";
+  // Dopo il primo accesso l'app si apre sulla copia del dispositivo: niente riquadro, solo una riga
+  const quiet=c.linked&&has&&!syncing&&!valid()&&(!problem||problem==="login");
+  if(quiet){
+    const when=c.at?new Date(c.at).toLocaleString("it-IT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+    text=c.dirty?"⚠ Modifiche non ancora su Drive: l'altro dispositivo non le vede.":"Copia di questo dispositivo"+(when?", allineata a Drive il "+when:"")+".";
+    btn=c.dirty?"Salva su Drive":"Aggiorna da Drive";
+  }
+  else if(!has)text="Per collegare Google Drive incolla qui sotto il Client ID di Google.";
   else if(syncing)text="Salvo su Drive…";
   else if(problem){text=MSG[problem]||"Drive non risponde. Le modifiche restano su questo dispositivo.";btn="Riprova"}
   else if(!c.linked){text="Accedi con Google per vedere e salvare le tue spese.";btn="Accedi con Google"}
-  else if(!valid()){text=c.dirty?"Non ancora salvato su Drive.":"Accedi per allineare telefono e computer.";btn="Accedi con Google"}
   else text=c.dirty?"Non ancora salvato su Drive.":"Salvato su Drive ✓";
   if(valid()&&c.dirty&&!syncing&&!btn)btn="Salva ora";
   $("d-text").textContent=text;$("d-btn").textContent=btn;$("d-btn").hidden=!btn;$("d-cid").hidden=has;
-  $("drive").classList.toggle("warn",!!problem||c.dirty||!c.linked);
+  $("drive").classList.toggle("warn",!quiet&&(!!problem||c.dirty||!c.linked));$("drive").classList.toggle("quiet",quiet);
 }
 function emit(){
   const c=load();if(!c.linked)return;
